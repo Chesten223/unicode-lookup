@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Unicode Lookup — Search, Browse & Copy Unicode Characters</title>
+<meta name="description" content="Search, browse, and copy Unicode characters by name, codepoint, or category. Inspect HTML entity, CSS escape, JS escape, URL encode, and UTF-8 bytes.">
+<meta property="og:title" content="Unicode Lookup — Developer Tool">
+<meta property="og:description" content="Search, browse, and copy Unicode characters. Inspect HTML entities, CSS escapes, JS escapes, URL encoding, and UTF-8 bytes.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://unicode-lookup.pages.dev/og.png">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔤</text></svg>">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#0a0a0a;--card:#111827;--accent:#22c55e;--text:#e5e7eb;--muted:#9ca3af;--border:#1f2937;--radius:10px}
+body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,sans-serif;min-height:100vh;line-height:1.5}
+a{color:var(--accent)}
+.container{max-width:1200px;margin:0 auto;padding:16px}
+header{text-align:center;padding:24px 0 16px}
+header h1{font-size:1.75rem;font-weight:700;margin-bottom:4px}
+header p{color:var(--muted);font-size:.9rem}
+
+/* Search */
+.search-wrap{position:relative;max-width:600px;margin:0 auto 16px}
+.search-wrap input{width:100%;padding:10px 14px 10px 40px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-size:.95rem;outline:none;transition:border-color .2s}
+.search-wrap input:focus{border-color:var(--accent)}
+.search-wrap svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);width:18px;height:18px}
+
+/* Tabs */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-bottom:16px}
+.tab{padding:6px 14px;background:var(--card);border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:.82rem;color:var(--muted);transition:all .2s;user-select:none}
+.tab:hover{border-color:var(--accent);color:var(--text)}
+.tab.active{background:var(--accent);color:#000;border-color:var(--accent);font-weight:600}
+
+/* Grid */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px;margin-bottom:24px}
+.char-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:10px 4px 6px;text-align:center;cursor:pointer;transition:all .15s}
+.char-card:hover{border-color:var(--accent);transform:translateY(-2px)}
+.char-card .glyph{font-size:2rem;line-height:1.2;min-height:2.4rem;display:flex;align-items:center;justify-content:center}
+.char-card .name{font-size:.6rem;color:var(--muted);margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Inspector overlay */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:100;align-items:center;justify-content:center}
+.overlay.open{display:flex}
+.inspector{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:24px;max-width:520px;width:90%;max-height:90vh;overflow-y:auto;position:relative}
+.inspector .close-btn{position:absolute;top:12px;right:14px;background:none;border:none;color:var(--muted);font-size:1.5rem;cursor:pointer;line-height:1}
+.inspector .close-btn:hover{color:var(--text)}
+.inspector .big-glyph{font-size:5rem;text-align:center;padding:16px 0 8px;line-height:1}
+.inspector .char-name{text-align:center;font-size:1rem;margin-bottom:16px;color:var(--text)}
+.inspector .codepoint{text-align:center;font-size:.85rem;color:var(--muted);margin-bottom:16px}
+.inspector table{width:100%;border-collapse:collapse}
+.inspector td{padding:6px 8px;border-bottom:1px solid var(--border);font-size:.85rem}
+.inspector td:first-child{color:var(--muted);white-space:nowrap;width:110px}
+.inspector td:last-child{font-family:'Courier New',monospace;word-break:break-all}
+.copy-btn{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;background:transparent;border:1px solid var(--border);border-radius:6px;color:var(--accent);font-size:.72rem;cursor:pointer;margin-left:6px;vertical-align:middle;transition:all .15s}
+.copy-btn:hover{background:var(--accent);color:#000}
+.copy-btn.copied{background:var(--accent);color:#000;border-color:var(--accent)}
+
+/* Actions bar */
+.actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:16px}
+.actions button{padding:8px 16px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);cursor:pointer;font-size:.82rem;transition:all .2s}
+.actions button:hover{border-color:var(--accent);color:var(--accent)}
+
+/* Results count */
+.count{text-align:center;color:var(--muted);font-size:.8rem;margin-bottom:10px}
+
+/* Footer */
+footer{text-align:center;padding:24px 0 16px;color:var(--muted);font-size:.75rem;border-top:1px solid var(--border);margin-top:24px}
+
+@media(max-width:500px){
+  .grid{grid-template-columns:repeat(auto-fill,minmax(70px,1fr))}
+  .char-card .glyph{font-size:1.5rem;min-height:2rem}
+  .char-card .name{font-size:.55rem}
+  .inspector .big-glyph{font-size:3.5rem}
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Unicode Lookup</h1>
+    <p>Search, browse &amp; copy Unicode characters. Inspect encodings for HTML, CSS, JS &amp; URLs.</p>
+  </header>
+
+  <div class="search-wrap">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+    <input type="text" id="search" placeholder="Search by name, U+XXXX, or hex code…" autocomplete="off" spellcheck="false">
+  </div>
+
+  <div class="tabs" id="tabs"></div>
+  <div class="count" id="count"></div>
+
+  <div class="actions">
+    <button onclick="exportJSON()">Export JSON</button>
+    <button onclick="copyAllNames()">Copy All Names</button>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <footer>Unicode Lookup — All processing happens in your browser. No data sent anywhere.</footer>
+</div>
+
+<div class="overlay" id="overlay" onclick="if(event.target===this)closeInspector()">
+  <div class="inspector">
+    <button class="close-btn" onclick="closeInspector()" aria-label="Close">&times;</button>
+    <div class="big-glyph" id="inspGlyph"></div>
+    <div class="char-name" id="inspName"></div>
+    <div class="codepoint" id="inspCP"></div>
+    <table id="inspTable"></table>
+  </div>
+</div>
+
+<script>
+// ── Character Data (~200 characters) ──
+const CHARS = [
+  // Latin Letters & Diacritics
+  {c:'A',n:'Latin Capital Letter A',cat:'Latin'},
+  {c:'B',n:'Latin Capital Letter B',cat:'Latin'},
+  {c:'Z',n:'Latin Capital Letter Z',cat:'Latin'},
+  {c:'a',n:'Latin Small Letter A',cat:'Latin'},
+  {c:'z',n:'Latin Small Letter Z',cat:'Latin'},
+  {c:'À',n:'Latin Capital Letter A with Grave',cat:'Latin'},
+  {c:'Á',n:'Latin Capital Letter A with Acute',cat:'Latin'},
+  {c:'Â',n:'Latin Capital Letter A with Circumflex',cat:'Latin'},
+  {c:'Ã',n:'Latin Capital Letter A with Tilde',cat:'Latin'},
+  {c:'Ä',n:'Latin Capital Letter A with Diaeresis',cat:'Latin'},
+  {c:'Å',n:'Latin Capital Letter A with Ring Above',cat:'Latin'},
+  {c:'Æ',n:'Latin Capital Letter AE',cat:'Latin'},
+  {c:'Ç',n:'Latin Capital Letter C with Cedilla',cat:'Latin'},
+  {c:'È',n:'Latin Capital Letter E with Grave',cat:'Latin'},
+  {c:'É',n:'Latin Capital Letter E with Acute',cat:'Latin'},
+  {c:'Ê',n:'Latin Capital Letter E with Circumflex',cat:'Latin'},
+  {c:'Ë',n:'Latin Capital Letter E with Diaeresis',cat:'Latin'},
+  {c:'Ì',n:'Latin Capital Letter I with Grave',cat:'Latin'},
+  {c:'Í',n:'Latin Capital Letter I with Acute',cat:'Latin'},
+  {c:'Î',n:'Latin Capital Letter I with Circumflex',cat:'Latin'},
+  {c:'Ï',n:'Latin Capital Letter I with Diaeresis',cat:'Latin'},
+  {c:'Ð',n:'Latin Capital Letter Eth',cat:'Latin'},
+  {c:'Ñ',n:'Latin Capital Letter N with Tilde',cat:'Latin'},
+  {c:'Ò',n:'Latin Capital Letter O with Grave',cat:'Latin'},
+  {c:'Ó',n:'Latin Capital Letter O with Acute',cat:'Latin'},
+  {c:'Ô',n:'Latin Capital Letter O with Circumflex',cat:'Latin'},
+  {c:'Õ',n:'Latin Capital Letter O with Tilde',cat:'Latin'},
+  {c:'Ö',n:'Latin Capital Letter O with Diaeresis',cat:'Latin'},
+  {c:'Ø',n:'Latin Capital Letter O with Stroke',cat:'Latin'},
+  {c:'Ù',n:'Latin Capital Letter U with Grave',cat:'Latin'},
+  {c:'Ú',n:'Latin Capital Letter U with Acute',cat:'Latin'},
+  {c:'Û',n:'Latin Capital Letter U with Circumflex',cat:'Latin'},
+  {c:'Ü',n:'Latin Capital Letter U with Diaeresis',cat:'Latin'},
+  {c:'Ý',n:'Latin Capital Letter Y with Acute',cat:'Latin'},
+  {c:'Þ',n:'Latin Capital Letter Thorn',cat:'Latin'},
+  {c:'ß',n:'Latin Small Letter Sharp S',cat:'Latin'},
+  {c:'à',n:'Latin Small Letter A with Grave',cat:'Latin'},
+  {c:'á',n:'Latin Small Letter A with Acute',cat:'Latin'},
+  {c:'â',n:'Latin Small Letter A with Circumflex',cat:'Latin'},
+  {c:'ã',n:'Latin Small Letter A with Tilde',cat:'Latin'},
+  {c:'ä',n:'Latin Small Letter A with Diaeresis',cat:'Latin'},
+  {c:'å',n:'Latin Small Letter A with Ring Above',cat:'Latin'},
+  {c:'æ',n:'Latin Small Letter AE',cat:'Latin'},
+  {c:'ç',n:'Latin Small Letter C with Cedilla',cat:'Latin'},
+  {c:'è',n:'Latin Small Letter E with Grave',cat:'Latin'},
+  {c:'é',n:'Latin Small Letter E with Acute',cat:'Latin'},
+  {c:'ê',n:'Latin Small Letter E with Circumflex',cat:'Latin'},
+  {c:'ë',n:'Latin Small Letter E with Diaeresis',cat:'Latin'},
+  {c:'ì',n:'Latin Small Letter I with Grave',cat:'Latin'},
+  {c:'í',n:'Latin Small Letter I with Acute',cat:'Latin'},
+  {c:'î',n:'Latin Small Letter I with Circumflex',cat:'Latin'},
+  {c:'ï',n:'Latin Small Letter I with Diaeresis',cat:'Latin'},
+  {c:'ð',n:'Latin Small Letter Eth',cat:'Latin'},
+  {c:'ñ',n:'Latin Small Letter N with Tilde',cat:'Latin'},
+  {c:'ò',n:'Latin Small Letter O with Grave',cat:'Latin'},
+  {c:'ó',n:'Latin Small Letter O with Acute',cat:'Latin'},
+  {c:'ô',n:'Latin Small Letter O with Circumflex',cat:'Latin'},
+  {c:'õ',n:'Latin Small Letter O with Tilde',cat:'Latin'},
+  {c:'ö',n:'Latin Small Letter O with Diaeresis',cat:'Latin'},
+  {c:'ø',n:'Latin Small Letter O with Stroke',cat:'Latin'},
+  {c:'ù',n:'Latin Small Letter U with Grave',cat:'Latin'},
+  {c:'ú',n:'Latin Small Letter U with Acute',cat:'Latin'},
+  {c:'û',n:'Latin Small Letter U with Circumflex',cat:'Latin'},
+  {c:'ü',n:'Latin Small Letter U with Diaeresis',cat:'Latin'},
+  {c:'ý',n:'Latin Small Letter Y with Acute',cat:'Latin'},
+  {c:'þ',n:'Latin Small Letter Thorn',cat:'Latin'},
+  {c:'ÿ',n:'Latin Small Letter Y with Diaeresis',cat:'Latin'},
+  {c:'Œ',n:'Latin Capital Ligature OE',cat:'Latin'},
+  {c:'œ',n:'Latin Small Ligature OE',cat:'Latin'},
+  {c:'Ÿ',n:'Latin Capital Letter Y with Diaeresis',cat:'Latin'},
+  {c:'ƒ',n:'Latin Small Letter F with Hook',cat:'Latin'},
+  {c:'ª',n:'Feminine Ordinal Indicator',cat:'Latin'},
+  {c:'º',n:'Masculine Ordinal Indicator',cat:'Latin'},
+
+  // Symbols & Punctuation
+  {c:'©',n:'Copyright Sign',cat:'Symbols'},
+  {c:'®',n:'Registered Sign',cat:'Symbols'},
+  {c:'™',n:'Trade Mark Sign',cat:'Symbols'},
+  {c:'§',n:'Section Sign',cat:'Symbols'},
+  {c:'¶',n:'Pilcrow Sign',cat:'Symbols'},
+  {c:'†',n:'Dagger',cat:'Symbols'},
+  {c:'‡',n:'Double Dagger',cat:'Symbols'},
+  {c:'•',n:'Bullet',cat:'Symbols'},
+  {c:'…',n:'Horizontal Ellipsis',cat:'Symbols'},
+  {c:'‰',n:'Per Mille Sign',cat:'Symbols'},
+  {c:'′',n:'Prime',cat:'Symbols'},
+  {c:'″',n:'Double Prime',cat:'Symbols'},
+  {c:'‹',n:'Single Left-Pointing Angle Quotation',cat:'Symbols'},
+  {c:'›',n:'Single Right-Pointing Angle Quotation',cat:'Symbols'},
+  {c:'«',n:'Left-Pointing Double Angle Quotation',cat:'Symbols'},
+  {c:'»',n:'Right-Pointing Double Angle Quotation',cat:'Symbols'},
+  {c:'—',n:'Em Dash',cat:'Symbols'},
+  {c:'–',n:'En Dash',cat:'Symbols'},
+  {c:'°',n:'Degree Sign',cat:'Symbols'},
+  {c:'µ',n:'Micro Sign',cat:'Symbols'},
+  {c:'№',n:'Numero Sign',cat:'Symbols'},
+  {c:'♠',n:'Black Spade Suit',cat:'Symbols'},
+  {c:'♣',n:'Black Club Suit',cat:'Symbols'},
+  {c:'♥',n:'Black Heart Suit',cat:'Symbols'},
+  {c:'♦',n:'Black Diamond Suit',cat:'Symbols'},
+  {c:'✓',n:'Check Mark',cat:'Symbols'},
+  {c:'✗',n:'Ballot X',cat:'Symbols'},
+  {c:'★',n:'Black Star',cat:'Symbols'},
+  {c:'☆',n:'White Star',cat:'Symbols'},
+  {c:'☐',n:'Ballot Box',cat:'Symbols'},
+  {c:'☑',n:'Ballot Box with Check',cat:'Symbols'},
+  {c:'☒',n:'Ballot Box with X',cat:'Symbols'},
+  {c:'∞',n:'Infinity',cat:'Symbols'},
+
+  // Arrows
+  {c:'←',n:'Leftwards Arrow',cat:'Arrows'},
+  {c:'→',n:'Rightwards Arrow',cat:'Arrows'},
+  {c:'↑',n:'Upwards Arrow',cat:'Arrows'},
+  {c:'↓',n:'Downwards Arrow',cat:'Arrows'},
+  {c:'↔',n:'Left Right Arrow',cat:'Arrows'},
+  {c:'↕',n:'Up Down Arrow',cat:'Arrows'},
+  {c:'⇐',n:'Leftwards Double Arrow',cat:'Arrows'},
+  {c:'⇒',n:'Rightwards Double Arrow',cat:'Arrows'},
+  {c:'⇑',n:'Upwards Double Arrow',cat:'Arrows'},
+  {c:'⇓',n:'Downwards Double Arrow',cat:'Arrows'},
+  {c:'⇔',n:'Left Right Double Arrow',cat:'Arrows'},
+  {c:'⇕',n:'Up Down Double Arrow',cat:'Arrows'},
+  {c:'↩',n:'Leftwards Arrow with Hook',cat:'Arrows'},
+  {c:'↪',n:'Rightwards Arrow with Hook',cat:'Arrows'},
+  {c:'↗',n:'North East Arrow',cat:'Arrows'},
+  {c:'↘',n:'South East Arrow',cat:'Arrows'},
+  {c:'↙',n:'South West Arrow',cat:'Arrows'},
+  {c:'↖',n:'North West Arrow',cat:'Arrows'},
+  {c:'➜',n:'Heavy Round-Tipped Rightwards Arrow',cat:'Arrows'},
+  {c:'➤',n:'Black Rightwards Arrowhead',cat:'Arrows'},
+
+  // Math
+  {c:'±',n:'Plus-Minus Sign',cat:'Math'},
+  {c:'×',n:'Multiplication Sign',cat:'Math'},
+  {c:'÷',n:'Division Sign',cat:'Math'},
+  {c:'−',n:'Minus Sign',cat:'Math'},
+  {c:'≠',n:'Not Equal To',cat:'Math'},
+  {c:'≤',n:'Less-Than or Equal To',cat:'Math'},
+  {c:'≥',n:'Greater-Than or Equal To',cat:'Math'},
+  {c:'≈',n:'Almost Equal To',cat:'Math'},
+  {c:'≡',n:'Identical To',cat:'Math'},
+  {c:'∝',n:'Proportional To',cat:'Math'},
+  {c:'∑',n:'N-Ary Summation',cat:'Math'},
+  {c:'∏',n:'N-Ary Product',cat:'Math'},
+  {c:'√',n:'Square Root',cat:'Math'},
+  {c:'∛',n:'Cube Root',cat:'Math'},
+  {c:'∫',n:'Integral',cat:'Math'},
+  {c:'∂',n:'Partial Differential',cat:'Math'},
+  {c:'∇',n:'Nabla',cat:'Math'},
+  {c:'∈',n:'Element Of',cat:'Math'},
+  {c:'∉',n:'Not an Element Of',cat:'Math'},
+  {c:'⊂',n:'Subset Of',cat:'Math'},
+  {c:'⊃',n:'Superset Of',cat:'Math'},
+  {c:'∪',n:'Union',cat:'Math'},
+  {c:'∩',n:'Intersection',cat:'Math'},
+  {c:'∧',n:'Logical And',cat:'Math'},
+  {c:'∨',n:'Logical Or',cat:'Math'},
+  {c:'¬',n:'Not Sign',cat:'Math'},
+  {c:'∅',n:'Empty Set',cat:'Math'},
+  {c:'ℕ',n:'Double-Struck Capital N',cat:'Math'},
+  {c:'ℤ',n:'Double-Struck Capital Z',cat:'Math'},
+  {c:'ℝ',n:'Double-Struck Capital R',cat:'Math'},
+  {c:'ℂ',n:'Double-Struck Capital C',cat:'Math'},
+  {c:'π',n:'Greek Small Letter Pi',cat:'Math'},
+  {c:'∀',n:'For All',cat:'Math'},
+  {c:'∃',n:'There Exists',cat:'Math'},
+
+  // Emoji
+  {c:'😀',n:'Grinning Face',cat:'Emoji'},
+  {c:'😁',n:'Grinning Face with Smiling Eyes',cat:'Emoji'},
+  {c:'😂',n:'Face with Tears of Joy',cat:'Emoji'},
+  {c:'🤣',n:'Rolling on the Floor Laughing',cat:'Emoji'},
+  {c:'😊',n:'Smiling Face with Smiling Eyes',cat:'Emoji'},
+  {c:'😎',n:'Smiling Face with Sunglasses',cat:'Emoji'},
+  {c:'🤔',n:'Thinking Face',cat:'Emoji'},
+  {c:'😅',n:'Grinning Face with Sweat',cat:'Emoji'},
+  {c:'🔥',n:'Fire',cat:'Emoji'},
+  {c:'⭐',n:'White Medium Star',cat:'Emoji'},
+  {c:'💯',n:'Hundred Points',cat:'Emoji'},
+  {c:'❤️',n:'Red Heart',cat:'Emoji'},
+  {c:'👍',n:'Thumbs Up',cat:'Emoji'},
+  {c:'👎',n:'Thumbs Down',cat:'Emoji'},
+  {c:'🎉',n:'Party Popper',cat:'Emoji'},
+  {c:'🚀',n:'Rocket',cat:'Emoji'},
+  {c:'💡',n:'Light Bulb',cat:'Emoji'},
+  {c:'⚡',n:'High Voltage',cat:'Emoji'},
+  {c:'✅',n:'White Heavy Check Mark',cat:'Emoji'},
+  {c:'❌',n:'Cross Mark',cat:'Emoji'},
+  {c:'⚠️',n:'Warning Sign',cat:'Emoji'},
+  {c:'🔒',n:'Lock',cat:'Emoji'},
+  {c:'🔑',n:'Key',cat:'Emoji'},
+  {c:'📦',n:'Package',cat:'Emoji'},
+  {c:'🛠️',n:'Hammer and Wrench',cat:'Emoji'},
+  {c:'🎯',n:'Direct Hit',cat:'Emoji'},
+  {c:'🏆',n:'Trophy',cat:'Emoji'},
+  {c:'🧪',n:'Test Tube',cat:'Emoji'},
+  {c:'🐛',n:'Bug',cat:'Emoji'},
+  {c:'🤖',n:'Robot',cat:'Emoji'},
+  {c:'🌍',n:'Earth Globe Europe-Africa',cat:'Emoji'},
+
+  // Currency
+  {c:'$',n:'Dollar Sign',cat:'Currency'},
+  {c:'€',n:'Euro Sign',cat:'Currency'},
+  {c:'£',n:'Pound Sign',cat:'Currency'},
+  {c:'¥',n:'Yen Sign',cat:'Currency'},
+  {c:'¢',n:'Cent Sign',cat:'Currency'},
+  {c:'₹',n:'Indian Rupee Sign',cat:'Currency'},
+  {c:'₽',n:'Russian Ruble Sign',cat:'Currency'},
+  {c:'₩',n:'Won Sign',cat:'Currency'},
+  {c:'₿',n:'Bitcoin Sign',cat:'Currency'},
+  {c:'₺',n:'Turkish Lira Sign',cat:'Currency'},
+  {c:'₴',n:'Hryvnia Sign',cat:'Currency'},
+  {c:'₦',n:'Naira Sign',cat:'Currency'},
+  {c:'¤',n:'Currency Sign',cat:'Currency'},
+  {c:'﷼',n:'Rial Sign',cat:'Currency'},
+
+  // Greek
+  {c:'Α',n:'Greek Capital Letter Alpha',cat:'Greek'},
+  {c:'Β',n:'Greek Capital Letter Beta',cat:'Greek'},
+  {c:'Γ',n:'Greek Capital Letter Gamma',cat:'Greek'},
+  {c:'Δ',n:'Greek Capital Letter Delta',cat:'Greek'},
+  {c:'Ε',n:'Greek Capital Letter Epsilon',cat:'Greek'},
+  {c:'Ζ',n:'Greek Capital Letter Zeta',cat:'Greek'},
+  {c:'Η',n:'Greek Capital Letter Eta',cat:'Greek'},
+  {c:'Θ',n:'Greek Capital Letter Theta',cat:'Greek'},
+  {c:'Ι',n:'Greek Capital Letter Iota',cat:'Greek'},
+  {c:'Κ',n:'Greek Capital Letter Kappa',cat:'Greek'},
+  {c:'Λ',n:'Greek Capital Letter Lambda',cat:'Greek'},
+  {c:'Μ',n:'Greek Capital Letter Mu',cat:'Greek'},
+  {c:'Ν',n:'Greek Capital Letter Nu',cat:'Greek'},
+  {c:'Ξ',n:'Greek Capital Letter Xi',cat:'Greek'},
+  {c:'Ο',n:'Greek Capital Letter Omicron',cat:'Greek'},
+  {c:'Π',n:'Greek Capital Letter Pi',cat:'Greek'},
+  {c:'Ρ',n:'Greek Capital Letter Rho',cat:'Greek'},
+  {c:'Σ',n:'Greek Capital Letter Sigma',cat:'Greek'},
+  {c:'Τ',n:'Greek Capital Letter Tau',cat:'Greek'},
+  {c:'Υ',n:'Greek Capital Letter Upsilon',cat:'Greek'},
+  {c:'Φ',n:'Greek Capital Letter Phi',cat:'Greek'},
+  {c:'Χ',n:'Greek Capital Letter Chi',cat:'Greek'},
+  {c:'Ψ',n:'Greek Capital Letter Psi',cat:'Greek'},
+  {c:'Ω',n:'Greek Capital Letter Omega',cat:'Greek'},
+  {c:'α',n:'Greek Small Letter Alpha',cat:'Greek'},
+  {c:'β',n:'Greek Small Letter Beta',cat:'Greek'},
+  {c:'γ',n:'Greek Small Letter Gamma',cat:'Greek'},
+  {c:'δ',n:'Greek Small Letter Delta',cat:'Greek'},
+  {c:'ε',n:'Greek Small Letter Epsilon',cat:'Greek'},
+  {c:'ζ',n:'Greek Small Letter Zeta',cat:'Greek'},
+  {c:'η',n:'Greek Small Letter Eta',cat:'Greek'},
+  {c:'θ',n:'Greek Small Letter Theta',cat:'Greek'},
+  {c:'ι',n:'Greek Small Letter Iota',cat:'Greek'},
+  {c:'κ',n:'Greek Small Letter Kappa',cat:'Greek'},
+  {c:'λ',n:'Greek Small Letter Lambda',cat:'Greek'},
+  {c:'μ',n:'Greek Small Letter Mu',cat:'Greek'},
+  {c:'ν',n:'Greek Small Letter Nu',cat:'Greek'},
+  {c:'ξ',n:'Greek Small Letter Xi',cat:'Greek'},
+  {c:'ο',n:'Greek Small Letter Omicron',cat:'Greek'},
+  {c:'ρ',n:'Greek Small Letter Rho',cat:'Greek'},
+  {c:'σ',n:'Greek Small Letter Sigma',cat:'Greek'},
+  {c:'τ',n:'Greek Small Letter Tau',cat:'Greek'},
+  {c:'υ',n:'Greek Small Letter Upsilon',cat:'Greek'},
+  {c:'φ',n:'Greek Small Letter Phi',cat:'Greek'},
+  {c:'χ',n:'Greek Small Letter Chi',cat:'Greek'},
+  {c:'ψ',n:'Greek Small Letter Psi',cat:'Greek'},
+  {c:'ω',n:'Greek Small Letter Omega',cat:'Greek'},
+
+  // CJK Radicals
+  {c:'⼀',n:'Kangxi Radical One',cat:'CJK Radicals'},
+  {c:'⼁',n:'Kangxi Radical Line',cat:'CJK Radicals'},
+  {c:'⼂',n:'Kangxi Radical Dot',cat:'CJK Radicals'},
+  {c:'⼃',n:'Kangxi Radical Slide',cat:'CJK Radicals'},
+  {c:'⼄',n:'Kangxi Radical Hook',cat:'CJK Radicals'},
+  {c:'⼅',n:'Kangxi Radical Two',cat:'CJK Radicals'},
+  {c:'⼆',n:'Kangxi Radical Lid',cat:'CJK Radicals'},
+  {c:'⼇',n:'Kangxi Radical Ice',cat:'CJK Radicals'},
+  {c:'⼈',n:'Kangxi Radical Man',cat:'CJK Radicals'},
+  {c:'⼉',n:'Kangxi Radical Legs',cat:'CJK Radicals'},
+  {c:'⼊',n:'Kangxi Radical Enter',cat:'CJK Radicals'},
+  {c:'⼋',n:'Kangxi Radical Eight',cat:'CJK Radicals'},
+  {c:'⼌',n:'Kangxi Radical Down Box',cat:'CJK Radicals'},
+  {c:'⼍',n:'Kangxi Radical Cover',cat:'CJK Radicals'},
+  {c:'⼎',n:'Kangxi Radical Ice (alt)',cat:'CJK Radicals'},
+  {c:'⼏',n:'Kangxi Radical Table',cat:'CJK Radicals'},
+  {c:'⼐',n:'Kangxi Radical Open Box',cat:'CJK Radicals'},
+  {c:'⼑',n:'Kangxi Radical Knife',cat:'CJK Radicals'},
+  {c:'⼒',n:'Kangxi Radical Power',cat:'CJK Radicals'},
+  {c:'⼓',n:'Kangxi Radical Wrap',cat:'CJK Radicals'},
+];
+
+// ── Derived Data ──
+const CATS = ['All','Latin','Symbols','Arrows','Math','Emoji','Currency','Greek','CJK Radicals'];
+let activeCat = 'All';
+let searchTerm = '';
+
+// ── Helpers ──
+function cp(c){return c.codePointAt(0)}
+function hex4(n){return n.toString(16).toUpperCase().padStart(4,'0')}
+function uPoint(c){const n=cp(c);return'U+'+hex4(n)}
+function htmlDec(c){return'&#'+cp(c)+';'}
+function htmlHex(c){return'&#x'+hex4(cp(c))+';'}
+function cssEscape(c){const n=cp(c);return'\\'+hex4(n)+(n>0xFFFF?'':' ')}
+function jsEscape(c){const n=cp(c);return n>0xFFFF?'\\u{'+hex4(n)+'}':'\\u'+hex4(n)}
+function urlEncode(c){return encodeURIComponent(c)}
+function utf8Bytes(c){const n=cp(c);const bytes=[];if(n<0x80){bytes.push(n)}else if(n<0x800){bytes.push(0xC0|(n>>6),0x80|(n&0x3F))}else if(n<0x10000){bytes.push(0xE0|(n>>12),0x80|((n>>6)&0x3F),0x80|(n&0x3F))}else{bytes.push(0xF0|(n>>18),0x80|((n>>12)&0x3F),0x80|((n>>6)&0x3F),0x80|(n&0x3F))}return bytes.map(b=>b.toString(16).toUpperCase().padStart(2,'0')).join(' ')}
+
+function copyText(text,btn){
+  navigator.clipboard.writeText(text).then(()=>{
+    if(btn){btn.classList.add('copied');btn.textContent='Copied!';setTimeout(()=>{btn.classList.remove('copied');btn.textContent='Copy'},1200)}
+  });
+}
+
+// ── Filter ──
+function filtered(){
+  let list=CHARS;
+  if(activeCat!=='All') list=list.filter(ch=>ch.cat===activeCat);
+  if(searchTerm){
+    const q=searchTerm.toLowerCase();
+    const hexMatch=q.match(/^(?:u\+)?([0-9a-f]{1,6})$/);
+    list=list.filter(ch=>{
+      if(ch.n.toLowerCase().includes(q)) return true;
+      const up=uPoint(ch.c).toLowerCase();
+      if(up.includes(q)) return true;
+      if(hexMatch){
+        const code=parseInt(hexMatch[1],16);
+        return cp(ch.c)===code;
+      }
+      return false;
+    });
+  }
+  return list;
+}
+
+// ── Render ──
+function renderTabs(){
+  const el=document.getElementById('tabs');
+  el.innerHTML=CATS.map(c=>`<div class="tab${c===activeCat?' active':''}" data-cat="${c}">${c}</div>`).join('');
+  el.querySelectorAll('.tab').forEach(t=>{
+    t.addEventListener('click',()=>{activeCat=t.dataset.cat;renderTabs();renderGrid()});
+  });
+}
+
+function renderGrid(){
+  const list=filtered();
+  document.getElementById('count').textContent=list.length+' character'+(list.length!==1?'s':'');
+  const el=document.getElementById('grid');
+  if(!list.length){el.innerHTML='<div style="grid-column:1/-1;text-align:center;color:var(--muted);padding:32px">No characters found</div>';return}
+  el.innerHTML=list.map(ch=>{
+    const name=ch.n.length>22?ch.n.slice(0,20)+'…':ch.n;
+    return`<div class="char-card" data-char="${ch.c}" title="${ch.n}\n${uPoint(ch.c)}"><div class="glyph">${ch.c}</div><div class="name">${name}</div></div>`;
+  }).join('');
+  el.querySelectorAll('.char-card').forEach(card=>{
+    card.addEventListener('click',()=>openInspector(card.dataset.char));
+  });
+}
+
+function openInspector(ch){
+  const entry=CHARS.find(e=>e.c===ch)||{c:ch,n:'Unknown'};
+  document.getElementById('inspGlyph').textContent=ch;
+  document.getElementById('inspName').textContent=entry.n;
+  document.getElementById('inspCP').textContent=uPoint(ch);
+
+  const rows=[
+    ['Codepoint',uPoint(ch)],
+    ['Decimal',String(cp(ch))],
+    ['HTML Entity (dec)',htmlDec(ch)],
+    ['HTML Entity (hex)',htmlHex(ch)],
+    ['CSS Escape',cssEscape(ch)],
+    ['JS Escape',jsEscape(ch)],
+    ['URL Encoded',urlEncode(ch)],
+    ['UTF-8 Bytes',utf8Bytes(ch)],
+  ];
+
+  const table=document.getElementById('inspTable');
+  table.innerHTML=rows.map(([label,val])=>{
+    return`<tr><td>${label}</td><td>${escHtml(val)}<button class="copy-btn" onclick="copyCopyBtn(this,'${escAttr(val)}')">Copy</button></td></tr>`;
+  }).join('');
+
+  document.getElementById('overlay').classList.add('open');
+  document.addEventListener('keydown',escHandler);
+}
+
+function closeInspector(){
+  document.getElementById('overlay').classList.remove('open');
+  document.removeEventListener('keydown',escHandler);
+}
+function escHandler(e){if(e.key==='Escape')closeInspector()}
+
+function escHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function escAttr(s){return s.replace(/\\/g,'\\\\').replace(/'/g,"\\'")}
+
+function copyCopyBtn(btn,val){copyText(val,btn)}
+
+// ── Export ──
+function exportJSON(){
+  const list=filtered();
+  const data=list.map(ch=>({
+    character:ch.c,
+    name:ch.n,
+    category:ch.cat,
+    codepoint:uPoint(ch.c),
+    decimal:cp(ch.c),
+    html_decimal:htmlDec(ch.c),
+    html_hex:htmlHex(ch.c),
+    css_escape:cssEscape(ch.c).trim(),
+    js_escape:jsEscape(ch.c),
+    url_encoded:urlEncode(ch.c),
+    utf8_bytes:utf8Bytes(ch.c),
+  }));
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='unicode-characters.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function copyAllNames(){
+  const list=filtered();
+  const text=list.map(ch=>ch.c+'\t'+uPoint(ch.c)+'\t'+ch.n).join('\n');
+  navigator.clipboard.writeText(text).then(()=>{
+    const btn=document.querySelector('.actions button:nth-child(2)');
+    const orig=btn.textContent;btn.textContent='Copied!';
+    setTimeout(()=>btn.textContent=orig,1200);
+  });
+}
+
+// ── Init ──
+document.getElementById('search').addEventListener('input',e=>{
+  searchTerm=e.target.value.trim();
+  renderGrid();
+});
+
+renderTabs();
+renderGrid();
+</script>
+</body>
+</html>
